@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Một bức thư cho bạn</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Lora&display=swap" rel="stylesheet">
+<style>
+:root{--blush:#fde8ee;--petal:#f7b8cb;--rose:#d95f86;--wine:#6d2f4d}
+*{box-sizing:border-box;margin:0}
+/* Tắt vùng xanh khi chạm và không cho bôi đen chữ khi giữ tay */
+*{-webkit-tap-highlight-color:transparent}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+h1,h2{text-wrap:balance}
+html,body{height:100%;overflow:hidden}
+body{font:1.05rem/1.9 Lora,serif;color:var(--wine);background:var(--blush)}
+section{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:18px;padding:56px 20px 24px;overflow:auto;text-align:center;background:linear-gradient(160deg,var(--blush),#fbd0dd 60%,#f3d9f0);opacity:0;visibility:hidden;transform:scale(1.04);transition:opacity .7s ease,transform .9s cubic-bezier(.22,1,.36,1),visibility .9s}
+section.on{opacity:1;visibility:visible;transform:none}
+h1,h2{font-family:"Dancing Script",cursive;font-weight:600;color:var(--rose);line-height:1.35}
+h1{font-size:2.3rem}h2{font-size:2.1rem}
+button{font:inherit;cursor:pointer;border:0;border-radius:99px;padding:8px 28px;background:var(--rose);color:#fff}
+button:focus-visible,#finger:focus-visible{outline:3px solid var(--wine);outline-offset:3px}
+canvas{touch-action:none}
+#board{width:min(420px,90vw);height:min(420px,55vh);flex:none;background:#fff9;border:2px dashed var(--petal);border-radius:24px;cursor:crosshair}
+#ok:disabled{opacity:.4;cursor:default}
+#finger{--p:0deg;width:128px;height:128px;flex:none;padding:6px;border-radius:50%;background:conic-gradient(var(--rose) var(--p),var(--petal) 0);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#finger svg{display:block;width:100%;height:100%;padding:18px;border-radius:50%;background:#fff8fa;color:var(--rose);pointer-events:none}
+#letter{width:min(500px,100%);background:#fffafb;border-radius:8px;padding:28px 24px;box-shadow:0 16px 40px #d95f8633;white-space:pre-line;text-align:left}
+#choices{display:flex;align-items:center;justify-content:center;gap:12px;width:min(520px,100%);min-height:240px}
+#yes,#no{transition:.35s;white-space:nowrap;overflow:hidden}
+#no{background:#a98a98}
+#p4{background:linear-gradient(170deg,#5e2a4b,#b45c84 70%,#e79ab4);color:#fff;padding:0}
+#pg{padding:0}
+#game{position:absolute;inset:0;width:100%;height:100%}
+#gmsg{position:absolute;bottom:72px;left:16px;right:16px;pointer-events:none;background:#fff9;border-radius:99px}
+#p4 canvas{position:absolute;inset:0;width:100%;height:100%}
+#p4 p{position:absolute;bottom:28px;left:16px;right:16px;pointer-events:none}
+#music{position:fixed;z-index:2;top:12px;right:12px;padding:2px 14px;font-size:.85rem}
+[hidden]{display:none}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#finger:not(:active){animation:beat 1.6s infinite}
+@keyframes beat{0%,30%,100%{box-shadow:0 0 0 0 #d95f8655}15%{transform:scale(1.07)}70%{box-shadow:0 0 0 22px #d95f8600}}
+#tease{min-height:2em;font-style:italic}
+#next{transition:opacity .5s}#next.wait{opacity:0;pointer-events:none}
+#again{position:absolute;bottom:84px;background:#ffffff2e}
+@media(prefers-reduced-motion:reduce){#finger{animation:none!important}section,#yes,#no{transition:none}}
+</style>
+</head>
+<body>
+<section class="on" id="p1">
+  <h1>Xác nhận vân tay để mở thư</h1>
+  <button id="finger" aria-label="Giữ để xác nhận vân tay">
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+      <path d="M12 22C22 6 45 7 53 24M10 40c-3-20 12-24 22-24 14 0 23 11 22 26M17 52c-4-9-3-30 15-29 14 1 15 14 14 27M25 56c-3-10-5-27 7-27 9 0 7 14 7 28M32 37c0 8 0 14 2 21"/>
+    </svg>
+  </button>
+  <p id="status" aria-live="polite">Đặt ngón tay vào vòng tròn và giữ</p>
+</section>
+<section id="p2">
+  <h2 id="title"></h2>
+  <article id="letter"></article>
+  <button id="next">Đọc tiếp</button>
+</section>
+<section id="pd">
+  <h2>Vẽ một hình bất kỳ nhé</h2>
+  <canvas id="board" aria-label="Vùng vẽ"></canvas>
+  <div><button id="clear">Vẽ lại</button> <button id="ok" disabled>Xác nhận</button></div>
+</section>
+<section id="p3">
+  <h2 id="ask"></h2>
+  <div id="choices"><button id="yes">Yes</button><button id="no">No</button></div>
+  <p id="tease" aria-live="polite"></p>
+</section>
+<section id="pg">
+  <canvas id="game" tabindex="0" aria-label="Mini game: chạm hoặc nhấn phím cách để bay"></canvas>
+  <p id="gmsg" aria-live="polite"></p>
+</section>
+<section id="p4">
+  <canvas id="sky"></canvas>
+  <button id="again" hidden>Xem lại từ đầu</button>
+  <p id="hint">Chạm vào màn hình để gọi bụi sao</p>
+</section>
+<canvas id="fx" aria-hidden="true"></canvas>
+<button id="music" hidden>Tắt nhạc</button>
+<script>
+// ===== SỬA NỘI DUNG Ở ĐÂY =====
+const TITLE = "Gửi Khánh Vy, cục dàng của anh !";
+const LETTER = "Anh muốn viết cho em thêm 1 niềm dui, nên là trò này xuất hiện 😁.\n\nLời nguyền á anh đập rồi 😌, vậy là +1 nói được làm được anh với em nhá, giờ em có thể tự tin về anh rồi 🫡✨️.\n\nThân yêu thương mến,\nKhang của em ❤️✨️";
+const QUESTION = "Có điều bất ngờ choa em, chịu khom?";
+const TEASE = ["Em chắc chưa? 🥺", "Nghĩ lại chút đi mà", "Nút No đang bé dần kìa", "Anh buồn đó nha", "Chỉ còn một lựa chọn thôi", "Yes đi, cục dàng ơi ♥"];
+const MUSIC_FILE = "nhac.mp3"; // tên file nhạc đặt cùng thư mục với index.html
+const ENDING = "Cảm ơn em đã tin ở anh ✨️😁✨️";
+
+const $ = id => document.getElementById(id);
+$("title").textContent = TITLE;
+$("letter").textContent = LETTER;
+$("ask").textContent = QUESTION;
+const go = n => {
+  document.querySelectorAll("section").forEach((s, i) => s.classList.toggle("on", i === n - 1));
+  if (n === 2) typeLetter();
+};
+// Thư hiện từng chữ, chạm vào thư để hiện hết
+function typeLetter() {
+  const chars = Array.from(LETTER);
+  let c = 0;
+  $("letter").textContent = "";
+  $("next").classList.add("wait");
+  const done = () => { clearInterval(timer); $("letter").textContent = LETTER; $("next").classList.remove("wait"); };
+  const timer = setInterval(() => {
+    $("letter").textContent = chars.slice(0, ++c).join("");
+    if (c >= chars.length) done();
+  }, 45);
+  $("letter").onclick = done;
+}
+
+// ----- Nhạc nền: file MUSIC_FILE, nếu không phát được thì dùng giai điệu tự tạo -----
+let N = 0; // số bụi sao, tính theo kích thước màn hình
+const song = new Audio(MUSIC_FILE);
+song.loop = true;
+let ctx, useSynth = false, playing = false, muted = false, k = 0;
+const NOTES = [523,659,784,988,440,523,659,784,349,440,523,659,392,494,587,784];
+function note() {
+  if (!useSynth || muted || ctx.state !== "running") return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+  o.frequency.value = NOTES[k++ % NOTES.length];
+  g.gain.setValueAtTime(.1, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + 1.4);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t + 1.5);
+}
+function startMusic() {
+  if (playing) return;
+  playing = true;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  setInterval(note, 420);
+  song.volume = 0;
+  song.play().then(() => {
+    const fade = setInterval(() => { song.volume = Math.min(song.volume + .05, 1); if (song.volume >= 1) clearInterval(fade); }, 150);
+  }).catch(() => useSynth = true);
+  $("music").hidden = false;
+}
+$("music").onclick = () => {
+  muted = !muted;
+  $("music").textContent = muted ? "Bật nhạc" : "Tắt nhạc";
+  if (!useSynth) muted ? song.pause() : song.play();
+};
+
+// Tắt nhạc khi đóng trang, chuyển ứng dụng hoặc khóa màn hình; quay lại thì phát tiếp
+function stopMusic() {
+  if (!playing) return;
+  song.pause();
+  ctx.suspend();
+}
+function resumeMusic() {
+  if (!playing || muted || document.hidden) return;
+  ctx.resume();
+  if (!useSynth) song.play().catch(() => {});
+}
+document.addEventListener("visibilitychange", () => document.hidden ? stopMusic() : resumeMusic());
+addEventListener("pagehide", stopMusic);
+addEventListener("pageshow", resumeMusic);
+
+function fit(c) {
+  const r = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  c.width = w * r; c.height = h * r;
+  const x = c.getContext("2d");
+  x.setTransform(r, 0, 0, r, 0, 0);
+  return [x, w, h];
+}
+// offsetX/Y không bị lệch khi trang đang phóng to lúc chuyển cảnh
+const pos = e => [e.offsetX, e.offsetY];
+
+// ----- Trang 1: giữ vân tay để mở thư -----
+const finger1 = $("finger");
+let t0 = 0, scan = 0, opened = false;
+function openLetter() {
+  if (opened) return;
+  opened = true;
+  startMusic();
+  burst(innerWidth / 2, innerHeight / 2, 70);
+  navigator.vibrate?.([40, 60, 80]);
+  finger1.style.setProperty("--p", "360deg");
+  $("status").textContent = "Xác nhận thành công ✨️";
+  setTimeout(() => go(2), 700);
+}
+function stopScan() {
+  clearInterval(scan); t0 = 0;
+  if (opened) return;
+  finger1.style.setProperty("--p", "0deg");
+  $("status").textContent = "Đặt ngón tay vào vòng tròn và giữ";
+}
+finger1.onpointerdown = e => {
+  if (opened) return;
+  finger1.setPointerCapture(e.pointerId);
+  t0 = Date.now();
+  $("status").textContent = "Đang quét...";
+  scan = setInterval(() => {
+    const p = Math.min((Date.now() - t0) / 1200, 1);
+    finger1.style.setProperty("--p", p * 360 + "deg");
+    if (p === 1) $("status").textContent = "Đã quét xong, nhấc ngón tay ra";
+  }, 30);
+};
+// Mở khi nhấc tay, để trình duyệt điện thoại cho phép phát nhạc
+finger1.onpointerup = () => {
+  const done = t0 && Date.now() - t0 >= 1200;
+  clearInterval(scan);
+  done ? openLetter() : stopScan();
+};
+finger1.onpointercancel = stopScan;
+finger1.oncontextmenu = e => e.preventDefault();
+finger1.onclick = e => { if (e.detail === 0) openLetter(); }; // bàn phím
+
+// ----- Trang 2 và 3 -----
+$("next").onclick = () => { go(3); drawBoard(); };
+
+// ----- Trang vẽ tự do -----
+const board = $("board");
+let strokes = [], pen = null, shape = null;
+function drawBoard() {
+  const [bx] = fit(board);
+  Object.assign(bx, {strokeStyle: "#d95f86", lineWidth: 5, lineCap: "round", lineJoin: "round"});
+  for (const line of strokes) {
+    bx.beginPath(); bx.moveTo(...line[0]);
+    for (const p of line) bx.lineTo(...p);
+    bx.stroke();
+  }
+}
+board.onpointerdown = e => {
+  if (pen) return;
+  board.setPointerCapture(e.pointerId);
+  pen = [pos(e)]; strokes.push(pen);
+  $("ok").disabled = false;
+  drawBoard();
+};
+board.onpointermove = e => { if (pen) { pen.push(pos(e)); drawBoard(); } };
+board.onpointerup = board.onpointercancel = () => pen = null;
+$("clear").onclick = () => { strokes = []; pen = null; $("ok").disabled = true; drawBoard(); };
+$("ok").onclick = () => {
+  // Rải đều các điểm theo chiều dài nét vẽ
+  const segs = []; let total = 0;
+  for (const line of strokes) line.forEach((a, i) => {
+    const b = line[i + 1] || (line.length === 1 ? [a[0] + 1, a[1]] : null);
+    if (!b) return;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len) { segs.push([a, b, total, len]); total += len; }
+  });
+  if (!segs.length) return;
+  let j = 0;
+  const pts = Array.from({length: N}, (_, i) => {
+    const d = i / N * total;
+    while (j < segs.length - 1 && segs[j][2] + segs[j][3] < d) j++;
+    const [a, b, start, len] = segs[j], q = (d - start) / len;
+    return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q];
+  });
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // Lưu dạng lệch so với tâm, cạnh dài nhất = 1
+  const size = Math.max(x1 - x0, y1 - y0, 40);
+  shape = pts.map(p => [(p[0] - (x0 + x1) / 2) / size, (p[1] - (y0 + y1) / 2) / size]);
+  go(4);
+};
+let n = 0;
+$("no").onclick = () => {
+  n++;
+  $("tease").textContent = TEASE[Math.min(n, TEASE.length) - 1];
+  navigator.vibrate?.(30);
+  const yes = $("yes"), no = $("no");
+  yes.style.fontSize = 1 + n * .5 + "rem";
+  yes.style.padding = `${8 + n * 14}px ${28 + n * 10}px`;
+  no.style.fontSize = Math.max(1 - n * .14, .3) + "rem";
+  no.style.padding = `${Math.max(8 - n * 2, 0)}px ${Math.max(28 - n * 5, 2)}px`;
+  if (n >= 6) no.hidden = true;
+};
+$("yes").onclick = () => {
+  burst(innerWidth / 2, innerHeight / 2, 50);
+  go(5); startGame();
+};
+function finale() {
+  go(6); resize();
+  burst(innerWidth / 2, innerHeight / 2, 90);
+  stage = 0; finger = null;
+  for (const p of dots) { p.x = Math.random() * W; p.y = Math.random() * H; p.vx = p.vy = 0; }
+};
+
+// ----- Trang 4: bụi sao -----
+const sky = $("sky");
+let sx, W, H, finger = null, words = [];
+const dots = Array.from({length: N = Math.min(7000, Math.max(3000, innerWidth * innerHeight / 80 | 0))}, () => ({
+  x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+  vx: 0, vy: 0, t: Math.random() * Math.PI * 2,
+  r: Math.random() * 1.6 + .7, d: Math.random(),
+  g: Math.random() * 12 | 0 // nhóm màu và nhịp lấp lánh
+}));
+function resize() { [sx, W, H] = fit(sky); makeWords(); }
+// Lấy các điểm nằm trong nét chữ để bụi sao bay tới (tính từ tâm)
+function makeWords() {
+  const c = document.createElement("canvas");
+  c.width = Math.round(W); c.height = Math.round(H);
+  const x = c.getContext("2d");
+  x.font = `bold ${Math.min(W, H) / 40 * 5.8}px Arial, sans-serif`;
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText("I Luv U", c.width / 2, c.height / 2);
+  const data = x.getImageData(0, 0, c.width, c.height).data, pts = [];
+  for (let py = 0; py < c.height; py += 2)
+    for (let qx = 0; qx < c.width; qx += 2)
+      if (data[(py * c.width + qx) * 4 + 3] > 128) pts.push([qx - c.width / 2, py - c.height / 2]);
+  words = Array.from({length: N - (N >> 1)}, (_, i) => pts[Math.floor(i * pts.length / (N - (N >> 1)))]);
+}
+addEventListener("resize", () => { resize(); drawBoard(); });
+resize();
+// stage: 0 = bay tự do, 1 = hình đã vẽ, 2 = trái tim
+let stage = 0;
+sky.onpointerdown = e => {
+  if (stage === 0) { stage = 1; $("hint").textContent = "Chạm và giữ thêm lần nữa nhé"; return; }
+  sky.setPointerCapture(e.pointerId);
+  finger = pos(e);
+  $("hint").textContent = "Giữ tay một chút rồi buông ra...";
+};
+sky.onpointermove = e => { if (finger) finger = pos(e); };
+sky.onpointerup = sky.onpointercancel = () => {
+  if (!finger) return;
+  // Tỏa ra từ điểm nhấn rồi tự xếp thành trái tim
+  for (const p of dots) {
+    const a = Math.random() * 7, v = 8 + Math.random() * 18;
+    p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v;
+  }
+  finger = null; stage = 2;
+  $("hint").textContent = ENDING;
+  navigator.vibrate?.([60, 80, 60]);
+  setTimeout(() => $("again").hidden = false, 3500);
+};
+let dustPrev = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const k = Math.min((now - dustPrev) / 16.67, 2) || 1;
+  dustPrev = now;
+  const damp = .86 ** k;
+  if (!$("p4").classList.contains("on")) return;
+  // Làm mờ khung trước để tạo vệt sao
+  sx.globalCompositeOperation = "destination-out";
+  sx.fillStyle = "rgba(0,0,0,.4)";
+  sx.fillRect(0, 0, W, H);
+  sx.globalCompositeOperation = "lighter";
+  const paths = Array.from({length: 12}, () => new Path2D());
+  const t = now % 1400;
+  const beat = stage === 2 && t < 420 ? Math.abs(Math.sin(t / 210 * Math.PI)) * (t < 210 ? .07 : .045) : 0;
+  const s = Math.min(W, H) / 40 * (1 + beat);
+  for (const [i, p] of dots.entries()) {
+    let tx, ty, pull = .012;
+    if (finger) {
+      const a = p.t + now / 500, R = 4 + p.d * 45;
+      tx = finger[0] + Math.cos(a) * R; ty = finger[1] + Math.sin(a) * R;
+    } else if (stage === 2 && i >= (N >> 1)) {
+      tx = W / 2 + words[i - (N >> 1)][0] * (1 + beat); ty = H / 2 + words[i - (N >> 1)][1] * (1 + beat);
+    } else if (stage === 2) {
+      const spread = .85 + p.d * .2;
+      tx = W / 2 + 16 * Math.sin(p.t) ** 3 * s * spread;
+      ty = H / 2 - (13 * Math.cos(p.t) - 5 * Math.cos(2 * p.t) - 2 * Math.cos(3 * p.t) - Math.cos(4 * p.t)) * s * spread;
+    } else if (stage === 1 && shape) {
+      const m = Math.min(W, H) * .75;
+      // Rải hạt quanh nét vẽ cho ra chất bụi sao; khoảng 8% bay xa hơn làm quầng sáng
+      const spread = (i % 12 ? 7 : 24) * Math.sqrt(p.d), angle = p.t * 7 + now / 900;
+      tx = W / 2 + shape[i][0] * m + Math.cos(angle) * spread;
+      ty = H / 2 + shape[i][1] * m + Math.sin(angle) * spread;
+    }
+    if (tx !== undefined) { p.vx = (p.vx + (tx - p.x) * pull * k) * damp; p.vy = (p.vy + (ty - p.y) * pull * k) * damp; }
+    else { p.vx = Math.cos(p.t + now / 2000) * .3; p.vy = Math.sin(p.t + now / 2000) * .3; }
+    p.x += p.vx * k; p.y += p.vy * k;
+    // Trong hình vẽ: đa số hạt li ti, xen vài hạt to lấp lánh
+    const size = stage === 1 ? (i % 40 ? p.r * .65 : 3.2) : stage === 2 && i >= (N >> 1) ? Math.min(p.r, 1.4) : p.r;
+    paths[p.g].rect(p.x - size / 2, p.y - size / 2, size, size);
+  }
+  const colors = ["#fff", "#ffd6e4", "#ff9fbd", "#ffe9b8"];
+  paths.forEach((path, g) => {
+    sx.globalAlpha = .65 + Math.sin(now / 250 + g * 2) * .35;
+    sx.fillStyle = colors[g % 4];
+    sx.fill(path);
+  });
+  sx.globalAlpha = 1;
+}
+requestAnimationFrame(frame);
+
+// ----- Mini game: trái tim bay qua cột kẹo -----
+const game = $("game");
+let gx, GW, GH, bird, pipes, score, hero, state = "off", prev = 0;
+let flapAt = 0, tilt = 0, phase = 0;
+// Một cánh 3 lớp lông, vỗ quanh gốc cánh
+function wing(side, angle) {
+  gx.save();
+  gx.translate(side * 22, -2);
+  gx.scale(side, 1);
+  gx.rotate(angle);
+  gx.fillStyle = "#fff"; gx.strokeStyle = "#e58aa8"; gx.lineWidth = 1.5;
+  for (const [x, y, w, h, a] of [[20, -10, 22, 8, -.35], [18, 0, 18, 7, -.1], [13, 9, 13, 6, .15]]) {
+    gx.beginPath(); gx.ellipse(x, y, w, h, a, 0, 7); gx.fill(); gx.stroke();
+  }
+  gx.restore();
+}
+// Thu nhỏ hình đã vẽ thành nhân vật
+function makeHero() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 132;
+  const x = c.getContext("2d"), all = strokes.flat();
+  x.scale(6, 6);
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const k = 18 / Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 40);
+  x.lineCap = x.lineJoin = "round";
+  for (const [color, width] of [["#fff", 4], ["#d9466f", 2]]) {
+    x.strokeStyle = color; x.lineWidth = width;
+    for (const line of strokes) {
+      x.beginPath();
+      x.moveTo(11 + (line[0][0] - mx) * k, 11 + (line[0][1] - my) * k);
+      for (const p of line) x.lineTo(11 + (p[0] - mx) * k + .01, 11 + (p[1] - my) * k);
+      x.stroke();
+    }
+  }
+  return c;
+}
+function reset() {
+  bird = {y: GH * .45, v: 0};
+  pipes = []; score = 0; state = "ready";
+  $("gmsg").textContent = "Chạm để bay, càng xa càng tốt ♥";
+}
+function startGame() {
+  [gx, GW, GH] = fit(game);
+  hero = makeHero();
+  reset();
+}
+function flap() {
+  if (state === "off" || state === "over") return;
+  if (state === "ready") { state = "play"; $("gmsg").textContent = ""; }
+  bird.v = -360;
+  flapAt = performance.now();
+}
+game.onpointerdown = flap;
+addEventListener("keydown", e => {
+  if (e.code === "Space" && $("pg").classList.contains("on")) { e.preventDefault(); flap(); }
+});
+addEventListener("resize", () => { if (state !== "off") [gx, GW, GH] = fit(game); });
+function leave() { state = "off"; finale(); }
+function crash() {
+  state = "over";
+  navigator.vibrate?.(120);
+  $("gmsg").textContent = `Ghiaa ${score} điểm lunn, giỏi thía 😮`;
+  burst(GW * .28, bird.y, 40);
+  setTimeout(leave, 1800);
+}
+function step(dt) {
+  const bx = GW * .28, gap = Math.max(170, GH * .27), w = 58;
+  if (state === "play") {
+    bird.v += 1000 * dt; bird.y += bird.v * dt;
+    const lastPipe = pipes[pipes.length - 1];
+    if (!lastPipe || lastPipe.x < GW - 230)
+      pipes.push({x: GW, top: 60 + Math.random() * Math.max(GH - gap - 190, 40)});
+    for (const p of pipes) {
+      p.x -= 140 * dt;
+      if (!p.done && p.x + w < bx) { p.done = true; score++; burst(bx, bird.y, 8); }
+    }
+    pipes = pipes.filter(p => p.x > -w);
+    const hit = pipes.some(p => bx + 20 > p.x && bx - 20 < p.x + w && (bird.y - 20 < p.top || bird.y + 20 > p.top + gap));
+    if (hit || bird.y > GH || bird.y < 0) crash();
+  }
+  gx.clearRect(0, 0, GW, GH);
+  for (const p of pipes) {
+    for (const [y, h] of [[-20, p.top + 20], [p.top + gap, GH]]) {
+      gx.fillStyle = "#f294b0"; gx.beginPath(); gx.roundRect?.(p.x, y, w, h, 18); gx.fill();
+      gx.fillStyle = "#ffffff80"; gx.fillRect(p.x + 10, y + 8, 8, h - 16);
+    }
+  }
+  // Nhân vật là hình đã vẽ
+  const quick = performance.now() - flapAt < 250; // vừa chạm thì vỗ nhanh
+  phase += dt * (quick ? 28 : 9);
+  tilt += (Math.max(-.35, Math.min(bird.v / 1000, .5)) - tilt) * Math.min(dt * 12, 1);
+  const hover = state === "ready" ? Math.sin(performance.now() / 300) * 6 : 0;
+  gx.save();
+  gx.translate(bx, bird.y + hover);
+  gx.rotate(tilt);
+  const angle = Math.sin(phase) * .55 - .15;
+  wing(-1, angle); wing(1, angle);
+  gx.drawImage(hero, -33, -33, 66, 66);
+  gx.restore();
+  gx.fillStyle = "#6d2f4d"; gx.textAlign = "center";
+  gx.font = "bold 30px serif"; gx.fillText(score, GW / 2, 64);
+}
+function play(now) {
+  requestAnimationFrame(play);
+  const dt = Math.min((now - prev) / 1000, .033) || 0;
+  prev = now;
+  if (state !== "off") step(dt);
+}
+requestAnimationFrame(play);
+$("again").onclick = () => location.reload();
+
+// ----- Lớp hiệu ứng chung: tim bay nhẹ, sao rơi theo ngón tay, pháo tim, sao băng -----
+const fx = $("fx"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let [ex] = fit(fx), bits = [], meteor = null;
+addEventListener("resize", () => [ex] = fit(fx));
+const add = (x, y, vx, vy, size, life, ch) => bits.length < 260 && bits.push({x, y, vx, vy, size, life, ch});
+function burst(x, y, count) {
+  for (let i = 0; i < (calm ? 0 : count); i++) {
+    const a = Math.random() * 7, v = 2 + Math.random() * 7;
+    add(x, y, Math.cos(a) * v, Math.sin(a) * v - 2, 10 + Math.random() * 16, 1, i % 3 ? "♥" : "✦");
+  }
+}
+function trail(e) {
+  if (!calm && !$("pg").classList.contains("on")) add(e.clientX, e.clientY, Math.random() - .5, Math.random(), 8 + Math.random() * 10, .8, "✦");
+}
+addEventListener("pointermove", trail);
+addEventListener("pointerdown", e => { for (let i = 0; i < 6; i++) trail(e); });
+let fxPrev = 0;
+function effects(now) {
+  requestAnimationFrame(effects);
+  const k = Math.min((now - fxPrev) / 16.67, 2) || 1;
+  fxPrev = now || 0;
+  const night = $("p4").classList.contains("on"), gaming = $("pg").classList.contains("on");
+  ex.clearRect(0, 0, innerWidth, innerHeight);
+  if (!calm && !night && !gaming && Math.random() < .04 * k)
+    add(Math.random() * innerWidth, innerHeight + 10, Math.random() - .5, -1 - Math.random(), 10 + Math.random() * 14, 2.4, "♥");
+  ex.textAlign = "center";
+  bits = bits.filter(b => (b.life -= .008 * k) > 0);
+  for (const b of bits) {
+    b.x += b.vx * k; b.y += b.vy * k; b.vx *= .97 ** k;
+    if (b.life < 1 && b.vy < 4) b.vy += b.size > 9 && b.vy > -.8 ? .04 * k : .02 * k;
+    ex.globalAlpha = Math.min(b.life, .75);
+    ex.fillStyle = night || b.ch === "✦" ? "#ff9fbd" : "#e87a9f";
+    ex.font = b.size + "px serif";
+    ex.fillText(b.ch, b.x, b.y);
+  }
+  if (night && !calm && !meteor && Math.random() < .006) meteor = {x: Math.random() * innerWidth, y: 0, a: 1};
+  if (meteor) {
+    meteor.x += 9 * k; meteor.y += 5 * k; meteor.a -= .018 * k;
+    ex.globalAlpha = Math.max(meteor.a, 0);
+    ex.strokeStyle = "#fff"; ex.lineWidth = 2;
+    ex.beginPath(); ex.moveTo(meteor.x, meteor.y); ex.lineTo(meteor.x - 70, meteor.y - 39); ex.stroke();
+    if (meteor.a <= 0) meteor = null;
+  }
+  ex.globalAlpha = 1;
+}
+effects();
+</script>
+</body>
+</html>
